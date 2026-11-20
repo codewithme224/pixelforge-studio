@@ -11,6 +11,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         $this->withoutVite(); // page tests check props, not built assets
+        config(['inertia.ssr.enabled' => false]); // never reach for a running Vite dev server from a test
     }
 
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void

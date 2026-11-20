@@ -62,7 +62,9 @@ class GenerationController extends Controller
         });
         SubmitGeneration::dispatch($generation->id)->afterCommit();
 
-        return back()->with('success', 'Submitted. It usually takes 10–40 seconds.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Submitted. Most images take 10–40 seconds.']);
+
+        return back();
     }
 
     /** @return array<string, mixed> */

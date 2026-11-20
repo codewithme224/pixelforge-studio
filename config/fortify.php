@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => '/studio',
 
     /*
     |--------------------------------------------------------------------------
@@ -163,7 +163,7 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
-        // Features::emailVerification(), // off: reviewers can sign up and try it straight away
+        Features::emailVerification(), // routes stay, but nothing requires a verified email: reviewers can try it straight away
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

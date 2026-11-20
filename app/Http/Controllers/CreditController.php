@@ -7,6 +7,7 @@ use App\Support\Nano;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
 
 /** "Buy credits": a pretend purchase that adds credit to the balance. No payment is taken. */
 class CreditController extends Controller
@@ -18,6 +19,8 @@ class CreditController extends Controller
         $dollars = (int) $request->validate(['dollars' => ['required', 'integer', Rule::in(self::PACKS)]])['dollars'];
         $ledger->add($request->user(), Nano::dollars($dollars), 'purchase', "Bought \${$dollars} of credit (demo, no payment)");
 
-        return back()->with('success', "Added \${$dollars} of credit.");
+        Inertia::flash('toast', ['type' => 'success', 'message' => "Added \${$dollars} of credit."]);
+
+        return back();
     }
 }

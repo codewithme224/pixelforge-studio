@@ -163,7 +163,7 @@ return [
     'features' => [
         Features::registration(),
         Features::resetPasswords(),
-        Features::emailVerification(),
+        // Features::emailVerification(), // off: reviewers can sign up and try it straight away
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

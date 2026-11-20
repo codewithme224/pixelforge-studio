@@ -30,6 +30,7 @@ class GenerationController extends Controller
             'pricing' => fn () => $this->pricing($pixelforge),
             'generations' => $generations->through(fn (Generation $g) => self::present($g)),
             'balance' => $request->user()->balance_nano,
+            'stats' => fn () => $this->stats($request->user()),
             'sizes' => Generation::SIZES,
             'qualities' => Generation::QUALITIES,
         ]);
@@ -78,6 +79,17 @@ class GenerationController extends Controller
             'created_at' => $g->created_at->toIso8601String(), 'completed_at' => $g->completed_at?->toIso8601String(),
             'retrying' => $g->status === Generation::PENDING && $g->submit_attempts > 0,
         ];
+    }
+
+    /** @return array{images: int, spent: int, average: int, failed: int} */
+    private function stats(User $user): array
+    {
+        $done = $user->generations()->where('status', Generation::SUCCEEDED);
+        $images = (clone $done)->count();
+        $spent = (int) (clone $done)->sum('charge_nano');
+
+        return ['images' => $images, 'spent' => $spent, 'average' => $images ? intdiv($spent, $images) : 0,
+            'failed' => $user->generations()->where('status', Generation::FAILED)->count()];
     }
 
     private function pricing(Client $pixelforge): ?array

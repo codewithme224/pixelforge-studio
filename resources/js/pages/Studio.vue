@@ -37,6 +37,7 @@ const props = defineProps<{
     balance: number;
     sizes: string[];
     qualities: string[];
+    stats: { images: number; spent: number; average: number; failed: number };
 }>();
 
 defineOptions({ layout: { breadcrumbs: [{ title: 'Studio', href: studio() }] } });
@@ -71,7 +72,7 @@ watch(
     (on) => {
         clearInterval(timer);
         if (on) {
-            timer = setInterval(() => router.reload({ only: ['generations', 'balance'] }), 2000);
+            timer = setInterval(() => router.reload({ only: ['generations', 'balance', 'stats'] }), 2000);
         }
     },
     { immediate: true },
@@ -88,11 +89,11 @@ const statusLabel = (g: Generation) =>
     })[g.status];
 const statusTone = (g: Generation) =>
     ({
-        pending: 'bg-muted text-muted-foreground',
-        queued: 'bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
-        processing: 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300',
-        succeeded: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
-        failed: 'bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300',
+        pending: 'border bg-background/90 text-muted-foreground',
+        queued: 'border bg-background/90 text-foreground',
+        processing: 'border bg-background/90 text-foreground',
+        succeeded: 'bg-foreground text-background',
+        failed: 'bg-destructive text-white',
     })[g.status];
 const tokenLine = (u: Record<string, number>) =>
     `${u.input_text_tokens} text · ${u.input_image_tokens} image · ${u.output_tokens} output · ${u.reasoning_tokens} reasoning tokens`;
@@ -101,24 +102,45 @@ const tokenLine = (u: Record<string, number>) =>
 <template>
     <Head title="Studio" />
 
-    <div class="mx-auto grid w-full max-w-7xl gap-6 p-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
-        <!-- left: balance + the form -->
-        <div class="grid gap-4 lg:sticky lg:top-4">
-            <section class="rounded-xl border bg-card p-4">
-                <div class="flex items-center justify-between gap-3">
+    <div class="mx-auto grid w-full max-w-7xl gap-6 p-4 md:p-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
+        <!-- header: credit and what you've made -->
+        <header class="grid gap-4 lg:col-span-2">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl font-semibold tracking-tight">Studio</h1>
+                    <p class="text-sm text-muted-foreground">Write a prompt, check the price, generate. You only pay for images that succeed.</p>
+                </div>
+            </div>
+            <div class="grid overflow-hidden rounded-xl border bg-card sm:grid-cols-4">
+                <div class="flex items-center justify-between gap-3 border-b p-4 sm:col-span-2 sm:border-r sm:border-b-0">
                     <div>
-                        <p class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Wallet class="size-3.5" />Credit</p>
-                        <p class="text-2xl font-semibold tabular-nums" :title="`$${exactUsd(balance)}`">{{ balanceText(balance) }}</p>
+                        <p class="flex items-center gap-1.5 text-xs text-muted-foreground"><Wallet class="size-3.5" />Credit</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums" :title="`$${exactUsd(balance)}`">{{ balanceText(balance) }}</p>
                     </div>
-                    <div class="flex gap-1.5">
-                        <Button v-for="d in [5, 10, 25]" :key="d" variant="outline" size="sm" :disabled="buying !== null" @click="buy(d)">
-                            <Loader2 v-if="buying === d" class="animate-spin" /><Plus v-else />${{ d }}
-                        </Button>
+                    <div class="grid justify-items-end gap-1.5">
+                        <div class="flex gap-1.5">
+                            <Button v-for="d in [5, 10, 25]" :key="d" variant="outline" size="sm" :disabled="buying !== null" @click="buy(d)">
+                                <Loader2 v-if="buying === d" class="animate-spin" /><Plus v-else />${{ d }}
+                            </Button>
+                        </div>
+                        <p class="text-[11px] text-muted-foreground">Demo top-up: no payment taken</p>
                     </div>
                 </div>
-                <p class="mt-2 text-xs text-muted-foreground">Buy credits is a demo: it adds credit without taking a payment.</p>
-            </section>
+                <div class="border-b p-4 sm:border-r sm:border-b-0">
+                    <p class="text-xs text-muted-foreground">Images made</p>
+                    <p class="mt-1 text-2xl font-semibold tabular-nums">{{ stats.images }}</p>
+                    <p class="text-[11px] text-muted-foreground">{{ stats.failed ? `${stats.failed} failed, not charged` : 'None failed' }}</p>
+                </div>
+                <div class="p-4">
+                    <p class="text-xs text-muted-foreground">Spent</p>
+                    <p class="mt-1 text-2xl font-semibold tabular-nums" :title="`$${exactUsd(stats.spent)}`">{{ usd(stats.spent) }}</p>
+                    <p class="text-[11px] text-muted-foreground">{{ stats.images ? `About ${usd(stats.average)} an image` : 'Nothing yet' }}</p>
+                </div>
+            </div>
+        </header>
 
+        <!-- left: the form -->
+        <div class="grid gap-4 lg:sticky lg:top-4">
             <form class="grid gap-4 rounded-xl border bg-card p-4" @submit.prevent="submit">
                 <div class="grid gap-1.5">
                     <label for="prompt" class="text-sm font-medium">Prompt</label>
@@ -226,7 +248,7 @@ const tokenLine = (u: Record<string, number>) =>
         <!-- right: history with live status -->
         <section class="grid gap-3">
             <div class="flex items-baseline justify-between">
-                <h1 class="text-lg font-semibold">Your generations</h1>
+                <h2 class="text-base font-semibold">Your images <span class="font-normal text-muted-foreground">· {{ generations.total }}</span></h2>
                 <span v-if="running" class="flex items-center gap-1.5 text-xs text-muted-foreground"><RotateCw class="size-3.5 animate-spin" />Updating live</span>
             </div>
 
@@ -241,11 +263,11 @@ const tokenLine = (u: Record<string, number>) =>
                         <div v-else-if="g.status === 'succeeded'" class="grid justify-items-center gap-1 p-4 text-center text-xs text-muted-foreground">
                             <ImageOff class="size-5" />The image link expired (Pixelforge keeps images for 24 hours).
                         </div>
-                        <div v-else-if="g.status === 'failed'" class="grid justify-items-center gap-1.5 p-4 text-center text-xs text-rose-700 dark:text-rose-300">
+                        <div v-else-if="g.status === 'failed'" class="grid justify-items-center gap-1.5 p-4 text-center text-xs text-muted-foreground">
                             <AlertTriangle class="size-5" />{{ g.error }}
                         </div>
-                        <div v-else class="grid justify-items-center gap-1.5 text-xs text-muted-foreground">
-                            <Loader2 class="size-5 animate-spin" />{{ statusLabel(g) }}…
+                        <div v-else class="grid size-full place-items-center bg-[repeating-linear-gradient(135deg,var(--muted)_0_12px,transparent_12px_24px)] text-xs text-muted-foreground">
+                            <span class="flex items-center gap-1.5 rounded-full border bg-background px-3 py-1"><Loader2 class="size-3.5 animate-spin" />{{ statusLabel(g) }}…</span>
                         </div>
                         <span :class="['absolute top-2 left-2 rounded-full px-2 py-0.5 text-[11px] font-medium', statusTone(g)]">{{ statusLabel(g) }}</span>
                     </div>
@@ -260,7 +282,7 @@ const tokenLine = (u: Record<string, number>) =>
                             <div>
                                 <dt class="text-muted-foreground">Actual</dt>
                                 <dd class="font-medium tabular-nums">
-                                    <span v-if="g.status === 'succeeded'" :title="`$${exactUsd(g.charge ?? 0)}`" class="flex items-center gap-1"><CircleCheck class="size-3.5 text-emerald-600" />{{ usd(g.charge) }}</span>
+                                    <span v-if="g.status === 'succeeded'" :title="`$${exactUsd(g.charge ?? 0)}`" class="flex items-center gap-1"><CircleCheck class="size-3.5" />{{ usd(g.charge) }}</span>
                                     <span v-else-if="g.status === 'failed'">$0 <span class="font-normal text-muted-foreground">(not charged)</span></span>
                                     <span v-else class="font-normal text-muted-foreground">when it finishes</span>
                                 </dd>

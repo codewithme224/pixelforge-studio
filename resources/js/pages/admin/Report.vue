@@ -62,7 +62,7 @@ const matches = (d: Day) => d.pixelforge !== null && d.pixelforge === d.provider
             </div>
             <div class="rounded-xl border bg-card p-4">
                 <p class="text-xs text-muted-foreground">Profit</p>
-                <p class="text-xl font-semibold text-emerald-700 tabular-nums dark:text-emerald-400" :title="`$${exactUsd(totals.profit)}`">{{ usd(totals.profit) }}</p>
+                <p class="text-xl font-semibold tabular-nums" :title="`$${exactUsd(totals.profit)}`">{{ usd(totals.profit) }}</p>
             </div>
             <div class="rounded-xl border bg-card p-4">
                 <p class="text-xs text-muted-foreground">Pixelforge's own figure</p>
